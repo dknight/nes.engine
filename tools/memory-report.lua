@@ -9,9 +9,10 @@
 -- Path to the linker configuration file.
 -- Assumes nes.cfg is located in the project root by default.
 NES_CONFIG = "nes.cfg"
+DEFAULT_MAP_FILE = "build/main.nes.map"
 
 local script_path = arg[0]
-local nesfile_path = arg[1]
+local nesfile_path = arg[1] or DEFAULT_MAP_FILE
 local script_dir = script_path:match("(.*[/\\])") or "./"
 package.path = script_dir .. "?.lua;" .. package.path
 
@@ -22,6 +23,8 @@ local reserved_segments = {
 	STACK = true,
 	HDR = true,
 	CHR = true,
+	VRAM = true,
+	PALETTE = true,
 }
 
 -- Error reporter helper
@@ -155,8 +158,11 @@ local function help()
 	print(string.format("Usage: lua %s <filename.map>", script_path))
 end
 
-local function format_available(memory)
+local function format_available(memory, unknown)
 	local available = string.format("%5d bytes", memory.available)
+	if unknown then
+		return string.format("%5s bytes", "?")
+	end
 
 	if reserved_segments[memory.name] then
 		return ansi("%{cyan}" .. available)
@@ -234,7 +240,6 @@ local function main()
 	for _, memory in ipairs(report) do
 		local label = reserved_segments[memory.name] and "Reserved" or "Used"
 		local name = string.format("%-10s", memory.name)
-
 		local usage = string.format("%5d / %5d bytes", memory.used, memory.total)
 		local percentage = string.format("%5.1f%%", memory.usage)
 
@@ -245,6 +250,40 @@ local function main()
 			usage,
 			percentage,
 			format_available(memory)
+		))
+	end
+
+	local hardware_memory = {
+		{
+			name = "VRAM",
+			size = 0x800,
+			available = 0,
+			usage = 0x20,
+			unknown = true,
+			reserved = true,
+		},
+		{
+			name = "PALETTE",
+			size = 0x20,
+			available = 0,
+			usage = 100,
+			reserved = true,
+		},
+	}
+
+	for _, memory in ipairs(hardware_memory) do
+		local used = memory.unknown and "?" or tostring(memory.size)
+		local percentage = memory.unknown
+			and string.format("%6s", "?.?%")
+			or string.format("%5.1f%%", memory.usage)
+		print(string.format(
+			"%-10s %-8s %5s / %5d bytes (%s) Available: %s",
+			memory.name,
+			"Reserved",
+			used,
+			memory.size,
+			percentage,
+			format_available(memory, memory.unknown)
 		))
 	end
 end
