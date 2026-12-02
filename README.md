@@ -120,7 +120,7 @@ plugin for Neovim.
 
 ## License
 
-- MIT
+- MIT 2026-2027
 - [ansicolors.lua](https://github.com/kikito/ansicolors.lua) MIT
 - NES/Famicom is a trademark of [Nintendo Co., Ltd](https://www.nintendo.com/).
 
