@@ -9,6 +9,7 @@
 .importzp controller01_state
 .import sprite_draw_meta
 .import collisions_is_solid
+.import level_01_player_start
 
 .exportzp player_x
 .exportzp player_y
@@ -535,6 +536,11 @@ player_metasprite:
 ;   None
 ;
 ; Output:
+;   player_x = level_01_player_start
+;   player_y = level_01_player_start+1
+;
+;   -- other possiblity to use for single level --
+;
 ;   player_x = PLAYER_INIT_X
 ;   player_y = PLAYER_INIT_Y
 ;
@@ -546,10 +552,10 @@ player_metasprite:
 ;   player_y
 ;==========================================================================
 .proc player_init
-	LDA #PLAYER_INIT_X
+	LDA level_01_player_start
 	STA player_x
 
-	LDA #PLAYER_INIT_Y
+	LDA level_01_player_start+1
 	STA player_y
 
 	RTS

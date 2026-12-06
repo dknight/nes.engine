@@ -11,8 +11,10 @@ PLAYER_MAX_X            = GAME_RIGHT_EDGE - PLAYER_WIDTH
 PLAYER_MIN_Y            = GAME_TOP_EDGE
 PLAYER_MAX_Y            = GAME_BOTTOM_EDGE - PLAYER_HEIGHT
 PLAYER_DIAGONAL_ENABLED = 1
-PLAYER_INIT_X           = 80 ; x-coord
-PLAYER_INIT_Y           = 64 ; y-coord
+
+; Player coordinates from level, other solution just set directly.
+PLAYER_INIT_X           = 80 ; x-coord in pixels
+PLAYER_INIT_Y           = 64 ; y-coord in pixels
 
 ;==========================================================================
 ; Calculate player's top edge tile coordinate.
@@ -38,7 +40,7 @@ PLAYER_INIT_Y           = 64 ; y-coord
 ; Calculate player's bottom edge tile coordinate.
 ; Expects player's Y position in A.
 ;==========================================================================
-.macro player_add_bottom_edge height
+.macro player_add_bottom_edge height 
 	CLC
 	ADC #height
 	macro_pixel_to_tile

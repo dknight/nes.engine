@@ -11,6 +11,11 @@
 .export level_01_objects_y
 .export level_01_objects_type
 .export level_01_objects_type_end
+.export level_01_player_start
+
+level_01_player_start:
+	.byte $10, $18 ; (X and Y in pixels)
+level_01_player_start_end:
 
 level_01_objects_x:
 	.byte $20, $A0, $E8, $60, $E0
