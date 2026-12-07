@@ -1,4 +1,5 @@
 .include "game.inc"
+.include "level.inc"
 .include "player.inc"
 .include "../include/macros.inc"
 .include "../core/input.inc"
@@ -6,10 +7,10 @@
 
 .importzp ptr_lo
 .importzp ptr_hi
+.importzp current_level_ptr
 .importzp controller01_state
 .import sprite_draw_meta
 .import collisions_is_solid
-.import level_01_player_start
 
 .exportzp player_x
 .exportzp player_y
@@ -59,13 +60,14 @@ player_metasprite:
 ; Output:
 ;   player_x and/or player_y may be updated.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   controller01_state
 ;   player_x
 ;   player_y
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .if PLAYER_DIAGONAL_ENABLED
 	.proc player_update
@@ -97,11 +99,12 @@ player_metasprite:
 ; Output:
 ;   player_x may be updated.
 ;
+; Uses:
+;   controller01_state
+;
 ; Clobbers:
 ;   A, Y
 ;
-; Uses:
-;   controller01_state
 ;==========================================================================
 .proc player_horizontal_movement
 	LDA controller01_state
@@ -132,11 +135,12 @@ player_metasprite:
 ; Output:
 ;   player_y may be updated.
 ;
+; Uses:
+;   controller01_state
+;
 ; Clobbers:
 ;   A, Y
 ;
-; Uses:
-;   controller01_state
 ;==========================================================================
 .proc player_vertical_movement
 	LDA controller01_state
@@ -168,9 +172,6 @@ player_metasprite:
 ; Output:
 ;   player_y updated if no collision is detected.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   player_y
 ;   player_next_y
@@ -178,6 +179,10 @@ player_metasprite:
 ;   player_tile_x
 ;   player_tile_y
 ;   player_collision_end_x
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc player_move_up
 	; Calculate next position
@@ -212,9 +217,6 @@ player_metasprite:
 ; Output:
 ;   player_x updated if no collision is detected.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   player_x
 ;   player_next_x
@@ -222,6 +224,10 @@ player_metasprite:
 ;   player_tile_x
 ;   player_tile_y
 ;   player_collision_end_y
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc player_move_right
 	; Calculate next position
@@ -257,9 +263,6 @@ player_metasprite:
 ; Output:
 ;   player_y updated if no collision is detected.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   player_y
 ;   player_next_y
@@ -267,6 +270,10 @@ player_metasprite:
 ;   player_tile_x
 ;   player_tile_y
 ;   player_collision_end_x
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc player_move_down
 	; Calculate next position
@@ -301,9 +308,6 @@ player_metasprite:
 ; Output:
 ;   player_x updated if no collision is detected.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   player_x
 ;   player_next_x
@@ -311,6 +315,10 @@ player_metasprite:
 ;   player_tile_x
 ;   player_tile_y
 ;   player_collision_end_y
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc player_move_left
 	; Calculate next position
@@ -346,9 +354,6 @@ player_metasprite:
 ;   C = 1 if collision detected.
 ;   C = 0 if movement is allowed.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   player_x
 ;   player_y
@@ -356,6 +361,10 @@ player_metasprite:
 ;   player_tile_x
 ;   player_tile_y
 ;   player_collision_end_x
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc player_check_vertical_collision
 	; Determine movement direction
@@ -427,9 +436,6 @@ player_metasprite:
 ;   C = 1 if collision detected.
 ;   C = 0 if movement is allowed.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   player_tile_x
 ;   player_tile_y
@@ -437,6 +443,10 @@ player_metasprite:
 ;   player_next_x
 ;   player_x
 ;   player_y
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc player_check_horizontal_collision
 	; Determine movement direction
@@ -503,14 +513,15 @@ player_metasprite:
 ; Output:
 ;   Player sprite written to OAM.
 ;
-; Clobbers:
-;   A, X, Y
-;
 ; Uses:
 ;   player_x
 ;   player_y
 ;   ptr_lo
 ;   ptr_hi
+;
+; Clobbers:
+;   A, X, Y
+;
 ;==========================================================================
 .proc player_draw
 	; Load metasprite pointer
@@ -536,26 +547,34 @@ player_metasprite:
 ;   None
 ;
 ; Output:
-;   player_x = level_01_player_start
-;   player_y = level_01_player_start+1
-;
-;   -- other possiblity to use for single level --
-;
-;   player_x = PLAYER_INIT_X
-;   player_y = PLAYER_INIT_Y
-;
-; Clobbers:
-;   A
+;   player_x receives the X coordinate from the current level's start position.
+;   player_y receives the Y coordinate from the current level's start position.
 ;
 ; Uses:
+;   current_level_ptr
+;   ptr_lo
+;   ptr_hi
 ;   player_x
 ;   player_y
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc player_init
-	LDA level_01_player_start
+	LDY #LEVEL_PLAYER_START
+	LDA (current_level_ptr), Y
+	STA ptr_lo
+	INY
+	LDA (current_level_ptr), Y
+	STA ptr_hi
+
+	LDY #$00
+	LDA (ptr_lo), Y
 	STA player_x
 
-	LDA level_01_player_start+1
+	INY
+	LDA (ptr_lo), Y
 	STA player_y
 
 	RTS

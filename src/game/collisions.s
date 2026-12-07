@@ -1,8 +1,8 @@
 .include "level.inc"
 
 .importzp scratch00
-.import level_01_map
-
+.importzp ptr_lo
+.importzp ptr_hi
 .exportzp collisions_ptr
 .exportzp collisions_row_ptr
 .export collisions_is_solid
@@ -41,13 +41,14 @@ row_offset_hi:
 ;   C = 1 if the tile is solid.
 ;   C = 0 if the tile is passable.
 ;
-; Clobbers:
-;   A, Y
-;
 ; Uses:
 ;   collisions_ptr
 ;   collisions_row_ptr
 ;   scratch00
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc collisions_is_solid
 	JSR collisions_get_tile
@@ -79,13 +80,14 @@ row_offset_hi:
 ; Output:
 ;   A = logical tile ID
 ;
-; Clobbers:
-;   Y
-;
 ; Uses:
 ;   scratch00
 ;   collisions_ptr
 ;   collisions_row_ptr
+;
+; Clobbers:
+;   Y
+;
 ;==========================================================================
 .proc collisions_get_tile
 	STA scratch00
@@ -107,12 +109,15 @@ row_offset_hi:
 ; Output:
 ;   collisions_row_ptr = collisions_ptr + tile_y * 32
 ;
-; Clobbers:
-;   A
-;
 ; Uses:
 ;   collisions_ptr
+;   ptr_lo
+;   ptr_hi
 ;   collisions_row_ptr
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc collisions_get_row_ptr
 	LDA collisions_ptr
@@ -131,22 +136,24 @@ row_offset_hi:
 ; Set the collision map pointer to the current level map.
 ;
 ; Input:
-;   None
+;   ptr_lo/ptr_hi point to the current level map.
 ;
 ; Output:
 ;   collisions_ptr points to the current level map.
 ;
+; Uses:
+;   ptr_lo/ptr_hi
+;   collisions_ptr
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   collisions_ptr
 ;==========================================================================
 .proc collisions_load_level
-	LDA #<level_01_map
+	LDA ptr_lo
 	STA collisions_ptr
 
-	LDA #>level_01_map
+	LDA ptr_hi
 	STA collisions_ptr+1
 
 	RTS

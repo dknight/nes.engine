@@ -26,11 +26,12 @@ vblank_counter:     .res 1
 ; Output:
 ;   frame_ready set; PPU scroll reset.
 ;
+; Uses:
+;   frame_ready
+;
 ; Clobbers:
 ;   None (A, X, and Y are preserved; RTI restores processor status.)
 ;
-; Uses:
-;   frame_ready
 ;==========================================================================
 .proc nmi
 	; Save registers

@@ -34,7 +34,8 @@ Rather than hiding the NES hardware behind high-level abstractions, this engine 
 - Tile-based collision detection
 - Modular source code and build system
 - Object pool utilities (WIP)
-- Level loading (WIP)
+- Levels loading, drawing and transition
+  ***current with DEBUG=1 mode `Select` button switches between levels***
 
 A simple demo is included where the player can be moved using the D-pad, with
 basic collision detection.
@@ -47,7 +48,7 @@ basic collision detection.
 - [GNU Make](https://www.gnu.org/software/make/)
 - [GNU Bash](https://www.gnu.org/software/bash/) or a POSIX-compatible shell for running `configure` and project scripts
 - [Lua](https://www.lua.org) - required only for optional tools and maps
-  generation from human readable text files to TILE format.
+  generation from human-readable text files to TILE format.
 
 ## Build
 

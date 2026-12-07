@@ -1,4 +1,4 @@
-Covert to tile map using: lua tools/map-coverter.lua maps/level_01.txt
+Convert all maps to assembly with: lua tools/map-coverter.lua src/game/maps
 x=TILE_UNUSED
 .=TILE_FLOOR
 #=TILE_WALL
@@ -33,4 +33,3 @@ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 #....#.............#...........#
 ################################
 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-

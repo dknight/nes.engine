@@ -12,11 +12,12 @@
 ; Output:
 ;   None; not yet implemented.
 ;
+; Uses:
+;   None
+;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   None
 ;==========================================================================
 .proc enemies_update
 	; TODO implement
@@ -32,11 +33,12 @@
 ; Output:
 ;   None; not yet implemented.
 ;
+; Uses:
+;   None
+;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   None
 ;==========================================================================
 .proc enemies_draw
 	; TODO implement

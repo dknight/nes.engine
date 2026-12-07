@@ -1,7 +1,6 @@
 .include "gfx.inc"
 
 .importzp ptr_lo
-.import dma_transfer
 .import oam
 
 .exportzp oam_cursor
@@ -11,7 +10,6 @@
 .exportzp sprite_x
 .export sprite_clear_oam
 .export oam_begin
-.export oam_end
 .export sprite_draw
 .export sprite_draw_meta
 
@@ -38,11 +36,12 @@ metasprite_y: .res 1
 ; Output:
 ;   OAM shadow buffer filled with $FF.
 ;
+; Uses:
+;   oam
+;
 ; Clobbers:
 ;   A, X
 ;
-; Uses:
-;   oam
 ;==========================================================================
 .proc sprite_clear_oam
 	LDA #$FF
@@ -70,35 +69,16 @@ clear_loop:
 ; Output:
 ;   OAM cursor reset to zero.
 ;
+; Uses:
+;   oam_cursor
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   oam_cursor
 ;==========================================================================
 .proc oam_begin
 	LDA #$00
 	STA oam_cursor
-	RTS
-.endproc
-
-;==========================================================================
-; Transfer the OAM shadow buffer to PPU OAM using DMA.
-;
-; Input:
-;   None
-;
-; Output:
-;   OAM shadow buffer copied to PPU OAM.
-;
-; Clobbers:
-;   A
-;
-; Uses:
-;   oam
-;==========================================================================
-.proc oam_end
-	JSR dma_transfer
 	RTS
 .endproc
 
@@ -115,9 +95,6 @@ clear_loop:
 ;   One sprite written to OAM.
 ;   OAM cursor advanced by 4 bytes.
 ;
-; Clobbers:
-;   A, X, Y
-;
 ; Uses:
 ;   oam
 ;   oam_cursor
@@ -125,6 +102,10 @@ clear_loop:
 ;   sprite_tile
 ;   sprite_attr
 ;   sprite_x
+;
+; Clobbers:
+;   A, X, Y
+;
 ;==========================================================================
 .proc sprite_draw
 	; Save input parameters.
@@ -176,9 +157,6 @@ clear_loop:
 ;   Four sprites written to OAM.
 ;   OAM cursor advanced by 16 bytes.
 ;
-; Clobbers:
-;   A, X, Y
-;
 ; Uses:
 ;   oam
 ;   oam_cursor
@@ -186,6 +164,10 @@ clear_loop:
 ;   ptr_lo
 ;   metasprite_x
 ;   metasprite_y
+;
+; Clobbers:
+;   A, X, Y
+;
 ;==========================================================================
 .proc sprite_draw_meta
 	STA metasprite_x

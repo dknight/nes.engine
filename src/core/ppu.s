@@ -17,11 +17,12 @@
 ; Output:
 ;   PPU palette memory updated.
 ;
+; Uses:
+;   palettes
+;
 ; Clobbers:
 ;   A, X
 ;
-; Uses:
-;   palettes
 ;==========================================================================
 .proc ppu_load_palette
 	; reset PPU latch
@@ -55,11 +56,12 @@
 ; Output:
 ;   PPU attribute table updated.
 ;
+; Uses:
+;   attr_tbl
+;
 ; Clobbers:
 ;   A, X
 ;
-; Uses:
-;   attr_tbl
 ;==========================================================================
 .proc ppu_load_attributes
 	; reset latch

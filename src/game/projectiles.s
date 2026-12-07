@@ -12,11 +12,12 @@
 ; Output:
 ;   None; not yet implemented.
 ;
+; Uses:
+;   None
+;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   None
 ;==========================================================================
 .proc projectiles_update
 	; TODO implement
@@ -32,11 +33,12 @@
 ; Output:
 ;   None; not yet implemented.
 ;
+; Uses:
+;   None
+;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   None
 ;==========================================================================
 .proc projectiles_draw
 	; TODO implement

@@ -13,13 +13,6 @@ TARGET ?= main
 #--------------------------------------------------------------------------
 DEBUG ?= 0
 
-CA65FLAGS :=
-ifeq ($(DEBUG),1)
-    CA65FLAGS += -D DEBUG=1
-else
-    CA65FLAGS += -D DEBUG=0
-endif
-
 #--------------------------------------------------------------------------
 # EMULATOR
 #--------------------------------------------------------------------------
@@ -30,7 +23,7 @@ EMU ?= fceux
 #--------------------------------------------------------------------------
 SRC_DIR   ?= src
 BUILD_DIR ?= build
-MAPS_DIR  ?= $(SRC_DIR)/game/maps
+LEVELS_DIR  ?= $(SRC_DIR)/game/levels
 
 #--------------------------------------------------------------------------
 # Tools
@@ -40,10 +33,17 @@ LD65  ?= ld65
 SIM65 ?= sim65
 LUA   ?= lua
 
+CA65FLAGS := -D DEBUG=$(DEBUG)
+
 #--------------------------------------------------------------------------
 # NES files
 #--------------------------------------------------------------------------
-SRC := $(shell find $(SRC_DIR) -name '*.s' | sort)
+# Compile and link every level source, regardless of DEBUG.
+LEVEL_SRC := $(wildcard $(LEVELS_DIR)/*.s)
+LEVEL_OBJ := $(patsubst $(LEVELS_DIR)/%.s,$(BUILD_DIR)/game/levels/%.o,$(LEVEL_SRC))
+LEVEL_MAPS := $(wildcard $(LEVELS_DIR)/*.txt)
+LEVEL_INCLUDES := $(patsubst %.txt,%.inc,$(LEVEL_MAPS))
+SRC := $(filter-out $(LEVELS_DIR)/%.s,$(shell find $(SRC_DIR) -name '*.s' | sort)) $(LEVEL_SRC)
 OBJ := $(patsubst $(SRC_DIR)/%.s,$(BUILD_DIR)/%.o,$(SRC))
 
 ROM := $(BUILD_DIR)/$(TARGET).nes
@@ -57,14 +57,19 @@ all: $(ROM)
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-$(SRC_DIR)/game/level_01.inc: $(MAPS_DIR)/level_01.txt tools/map-coverter.lua
-	$(LUA) tools/map-coverter.lua $< > $@
+$(BUILD_DIR)/.build-config: FORCE | $(BUILD_DIR)
+	@printf 'CA65FLAGS=%s\n' '$(CA65FLAGS)' > $@.tmp
+	@if ! cmp -s $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
 
-$(BUILD_DIR)/game/level_01.o: $(SRC_DIR)/game/level_01.inc
+# The converter scans the directory and generates an include for every map.
+$(LEVEL_INCLUDES) &: $(LEVEL_MAPS) tools/map-coverter.lua
+	$(LUA) tools/map-coverter.lua $(LEVELS_DIR)
 
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.s
+$(LEVEL_OBJ): $(BUILD_DIR)/game/levels/%.o: $(LEVELS_DIR)/%.inc
+
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.s $(BUILD_DIR)/.build-config
 	@mkdir -p $(dir $@)
-	$(CA65) $(CA65FLAGS) -g -I $(SRC_DIR) -I $(dir $<) -o $@ $<
+	$(CA65) $(CA65FLAGS) -g -I $(SRC_DIR) -I $(SRC_DIR)/game -I $(dir $<) -o $@ $<
 
 $(ROM): $(OBJ)
 	$(LD65) -C $(CFG) -o $@ --dbgfile $@.dbg --mapfile $@.map $^
@@ -92,7 +97,9 @@ simulate: $(SIM_BIN)
 	echo "Program exited with code: $$status"; \
 	exit 0
 
-.PHONY: all run clean simulate map
+.PHONY: all run clean simulate map maps FORCE
+
+FORCE:
 
 #--------------------------------------------------------------------------
 # Goals
@@ -100,9 +107,11 @@ simulate: $(SIM_BIN)
 map: $(ROM)
 	@cat $(ROM).map || echo "Run 'make' to generate build project with map"
 
+maps:
+	$(LUA) tools/map-coverter.lua $(LEVELS_DIR)
+
 run: $(ROM)
 	$(EMU) $(ROM)
 
 clean:
 	rm -rf $(BUILD_DIR)
-

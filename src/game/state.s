@@ -25,12 +25,13 @@ game_flags: .res 1
 ;   game_state = GAME_STATE_TITLE
 ;   game_flags = $00
 ;
-; Clobbers:
-;   A
-;
 ; Uses:
 ;   game_state
 ;   game_flags
+;
+; Clobbers:
+;   A
+;
 ;==========================================================================
 .proc state_init
 	LDA #GAME_STATE_TITLE
@@ -51,11 +52,12 @@ game_flags: .res 1
 ; Output:
 ;   game_state updated.
 ;
+; Uses:
+;   game_state
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   game_state
 ;==========================================================================
 .proc state_set
 	STA game_state
@@ -72,11 +74,12 @@ game_flags: .res 1
 ;   Z = 1 if states are equal.
 ;   Z = 0 otherwise.
 ;
+; Uses:
+;   game_state
+;
 ; Clobbers:
 ;   P (status flags)
 ;
-; Uses:
-;   game_state
 ;==========================================================================
 .proc state_check
 	CMP game_state
@@ -92,11 +95,12 @@ game_flags: .res 1
 ; Output:
 ;   Specified flags set in game_flags.
 ;
+; Uses:
+;   game_flags
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   game_flags
 ;==========================================================================
 .proc state_set_flags
 	ORA game_flags
@@ -113,11 +117,12 @@ game_flags: .res 1
 ; Output:
 ;   Specified flags cleared in game_flags.
 ;
+; Uses:
+;   game_flags
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   game_flags
 ;==========================================================================
 .proc state_clear_flags
 	EOR #$FF
@@ -136,11 +141,12 @@ game_flags: .res 1
 ;   Z = 1 if none of the specified flags are set.
 ;   Z = 0 if any specified flag is set.
 ;
+; Uses:
+;   game_flags
+;
 ; Clobbers:
 ;   A, P (status flags)
 ;
-; Uses:
-;   game_flags
 ;==========================================================================
 .proc state_check_flags
 	AND game_flags

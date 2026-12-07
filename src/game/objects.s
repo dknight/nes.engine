@@ -1,4 +1,5 @@
 .include "objects.inc"
+.include "level.inc"
 .include "include/macros.inc"
 .include "gfx/gfx.inc"
 
@@ -10,22 +11,9 @@
 .importzp ptr_lo
 .importzp ptr_hi
 .importzp sprite_x
+.importzp current_level_ptr
 .import sprite_draw
 .import sprite_draw_meta
-.import level_01_objects_x
-.import level_01_objects_y
-.import level_01_objects_type
-.import level_01_objects_type_end
-
-;--------------------------------------------------------------------------
-; Linker-time checks >>>
-;--------------------------------------------------------------------------
-
-.assert (level_01_objects_type_end - level_01_objects_type) <= $FF, lderror, "Level 01 object table exceeds 255 entries"
-
-;--------------------------------------------------------------------------
-; Linker-time checks >>>
-;--------------------------------------------------------------------------
 
 .segment "BSS"
 
@@ -75,6 +63,8 @@ OBJ_TILE_CNT   = object_tile_tbl_end - object_tile_tbl
 
 .assert OBJ_WIDTH_CNT = OBJ_HEIGHT_CNT, error, "Object width and height tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_TILE_CNT, error, "Object width and tile tables differ in size"
+.assert OBJECT_TYPE_TREASURE < OBJ_WIDTH_CNT, error, "Treasure object type has no dimensions"
+.assert OBJECT_TYPE_LIFE < OBJ_WIDTH_CNT, error, "Life object type has no dimensions"
 
 .assert OBJ_WIDTH_CNT <= OBJECT_POOL_SIZE, error, "Object width table exceeds object pool capacity"
 .assert OBJ_HEIGHT_CNT <= OBJECT_POOL_SIZE, error, "Object height table exceeds object pool capacity"
@@ -96,30 +86,23 @@ object_y:      .res OBJECT_POOL_SIZE
 .segment "CODE"
 
 ;==========================================================================
-; Mark every object slot as inactive.
+; Initialize every object pool array.
 ;
 ; Input:
 ;   None
 ;
 ; Output:
-;   Initialized object pool.
+;   All object pool arrays initialized to zero.
+;
+; Uses:
+;   objects_pool_clear
 ;
 ; Clobbers:
 ;   A, X
 ;
-; Uses:
-;   object_active
 ;==========================================================================
 .proc objects_pool_init
-	LDX #OBJECT_POOL_SIZE - 1
-
-@loop:
-	LDA #OBJECT_INACTIVE
-	STA object_active, X
-
-	DEX
-	BPL @loop
-
+	JSR objects_pool_clear
 	RTS
 .endproc
 
@@ -132,11 +115,12 @@ object_y:      .res OBJECT_POOL_SIZE
 ; Output:
 ;   X - Index of the free slot or $FF if the pool is full.
 ;
+; Uses:
+;   object_active
+;
 ; Clobbers:
 ;   A, X
 ;
-; Uses:
-;   object_active
 ;==========================================================================
 .proc object_spawn
 	LDX #$00 ; index of objects array
@@ -169,24 +153,25 @@ object_y:      .res OBJECT_POOL_SIZE
 ; Output:
 ;   Level objects added to available pool slots.
 ;
-; Clobbers:
-;   A, X, Y
-;
 ; Uses:
+;   current_level_ptr
 ;   object_level_idx
 ;   object_level_cnt
-;   level_01_objects_type
-;   level_01_objects_x
-;   level_01_objects_y
 ;   object_active
 ;   object_type
 ;   object_x
 ;   object_y
+;   ptr_lo
+;   ptr_hi
+;
+; Clobbers:
+;   A, X, Y
+;
 ;==========================================================================
 .proc objects_level_spawn
-	; The table size is calculated from imported symbols at link time.
-	; '<' forces the expression to be byte-sized for the immediate operand.
-	LDA #<(level_01_objects_type_end - level_01_objects_type)
+	; The descriptor stores the object count and pointers to each table.
+	LDY #LEVEL_OBJECT_COUNT
+	LDA (current_level_ptr), Y
 	STA object_level_cnt
 	LDY #$00
 
@@ -204,24 +189,47 @@ object_y:      .res OBJECT_POOL_SIZE
 	BEQ @next
 
 	; Set object type.
+	LDY #LEVEL_OBJECTS_TYPE
+	LDA (current_level_ptr), Y
+	STA ptr_lo
+	INY
+	LDA (current_level_ptr), Y
+	STA ptr_hi
 	LDY object_level_idx
-	LDA level_01_objects_type, Y
+	LDA (ptr_lo), Y
 	JSR object_set_type
+	BCS @invalid_type
 
 	; Set object X coordinate.
+	LDY #LEVEL_OBJECTS_X
+	LDA (current_level_ptr), Y
+	STA ptr_lo
+	INY
+	LDA (current_level_ptr), Y
+	STA ptr_hi
 	LDY object_level_idx
-	LDA level_01_objects_x, Y
+	LDA (ptr_lo), Y
 	JSR object_set_x
 
 	; Set object Y coordinate.
+	LDY #LEVEL_OBJECTS_Y
+	LDA (current_level_ptr), Y
+	STA ptr_lo
+	INY
+	LDA (current_level_ptr), Y
+	STA ptr_hi
 	LDY object_level_idx
-	LDA level_01_objects_y, Y
+	LDA (ptr_lo), Y
 	JSR object_set_y
 
 @next:
 	LDY object_level_idx
 	INY
 	JMP @loop
+
+@invalid_type:
+	JSR object_despawn
+	JMP @next
 
 @done:
 	RTS
@@ -237,11 +245,12 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   Object marked as inactive. If index is invalid carry is set, otherwise
 ;	no carry flag.
 ;
+; Uses:
+;   object_active
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   object_active
 ;==========================================================================
 .proc object_despawn
 	CPX #OBJECT_POOL_SIZE
@@ -266,14 +275,15 @@ object_y:      .res OBJECT_POOL_SIZE
 ; Output:
 ;   All object pool arrays set to zero.
 ;
-; Clobbers:
-;   A, X
-;
 ; Uses:
 ;   object_active
 ;   object_type
 ;   object_x
 ;   object_y
+;
+; Clobbers:
+;   A, X
+;
 ;==========================================================================
 .proc objects_pool_clear
 	LDX #OBJECT_POOL_SIZE - 1
@@ -302,11 +312,12 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   C - 0: Success
 ;	   1: Invalid Object ID
 ;
+; Uses:
+;   object_x
+;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   object_x
 ;==========================================================================
 .proc object_set_x
 	CPX #OBJECT_POOL_SIZE
@@ -332,23 +343,28 @@ object_y:      .res OBJECT_POOL_SIZE
 ;
 ; Output:
 ;   C - 0: Success
-;   C - 1: Invalid Object ID
+;   C - 1: Invalid Object ID or type
+;
+; Uses:
+;   object_type
 ;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   object_type
 ;==========================================================================
 .proc object_set_type
 	CPX #OBJECT_POOL_SIZE
 	BCS @invalid_id
+
+	CMP #OBJ_WIDTH_CNT
+	BCS @invalid_type
 
 	STA object_type, X
 
 	CLC
 	RTS
 
+@invalid_type:
 @invalid_id:
 	DEBUG_BREAK
 	SEC
@@ -366,11 +382,12 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   C - 0: Success
 ;   C - 1: Invalid Object ID
 ;
+; Uses:
+;   object_y
+;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   object_y
 ;==========================================================================
 .proc object_set_y
 	CPX #OBJECT_POOL_SIZE
@@ -394,25 +411,36 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   X - Object index
 ;
 ; Output:
-;   A - Object width or height
+;   A - Object width
 ;   Y - Object type index
-;
-; Clobbers:
-;   A, Y
+;   C - 0: Success, 1: Invalid object type
 ;
 ; Uses:
 ;   object_type
 ;   object_width_tbl
-;   object_height_tbl
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
-; Get an object's height from its type.
 .proc object_get_width
 	LDA object_type, X
+	CMP #OBJ_WIDTH_CNT
+	BCS @invalid_type
+
 	TAY
 	LDA object_width_tbl, Y
+	CLC
+	RTS
+
+@invalid_type:
+	DEBUG_BREAK
+	SEC
 	RTS
 .endproc
 
+;==========================================================================
+; Get an object's height from its type.
 ;
 ; Input:
 ;   X - Object index
@@ -420,18 +448,29 @@ object_y:      .res OBJECT_POOL_SIZE
 ; Output:
 ;   A - Object height
 ;   Y - Object type index
-;
-; Clobbers:
-;   A, Y
+;   C  - 0: Success, 1: Invalid object type
 ;
 ; Uses:
 ;   object_type
 ;   object_height_tbl
+;
+; Clobbers:
+;   A, Y
+;
 ;==========================================================================
 .proc object_get_height
 	LDA object_type, X
+	CMP #OBJ_HEIGHT_CNT
+	BCS @invalid_type
+
 	TAY
 	LDA object_height_tbl, Y
+	CLC
+	RTS
+
+@invalid_type:
+	DEBUG_BREAK
+	SEC
 	RTS
 .endproc
 
@@ -446,9 +485,6 @@ object_y:      .res OBJECT_POOL_SIZE
 ; Output:
 ;   Active supported objects written to OAM.
 ;
-; Clobbers:
-;   A, X, Y
-;
 ; Uses:
 ;   object_active
 ;   object_type
@@ -459,6 +495,10 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   ptr_lo
 ;   ptr_hi
 ;   sprite_x
+;
+; Clobbers:
+;   A, X, Y
+;
 ;==========================================================================
 .proc objects_draw
 	LDX #$00

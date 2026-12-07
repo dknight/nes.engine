@@ -11,11 +11,12 @@
 ; Output:
 ;   None; not yet implemented.
 ;
+; Uses:
+;   None
+;
 ; Clobbers:
 ;   None
 ;
-; Uses:
-;   None
 ;==========================================================================
 .proc camera_update
 	; TODO implement

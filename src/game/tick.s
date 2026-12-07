@@ -16,11 +16,12 @@
 ; Output:
 ;   All game systems updated for one game tick.
 ;
+; Uses:
+;   None
+;
 ; Clobbers:
 ;   A, X, Y
 ;
-; Uses:
-;   None
 ;==========================================================================
 .proc game_tick
 	JSR player_update

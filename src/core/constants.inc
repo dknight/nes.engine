@@ -23,4 +23,3 @@ APU_STATUS         = $4015 ; APU Sound/Vertical Clock Signal Register (Read/Writ
 ; - unstable timing
 ; - weird behaviour later
 APU_FRAME_COUNTER  = $4017 ; APU Frame counter (Write)
-

@@ -8,7 +8,8 @@
 .segment "CODE"
 
 ;==========================================================================
-; Copy the OAM shadow buffer to PPU OAM using DMA during VBlank.
+; Copy the OAM shadow buffer to PPU OAM using DMA during VBlank or while
+; rendering is disabled.
 ;
 ; Input:
 ;   None
@@ -16,11 +17,12 @@
 ; Output:
 ;   PPU OAM updated from the OAM shadow buffer.
 ;
+; Uses:
+;   oam
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   oam
 ;==========================================================================
 .proc dma_transfer
 	LDA #$00

@@ -19,12 +19,13 @@
 ;   vblank_counter incremented.
 ;   game_timer decremented or reloaded.
 ;
-; Clobbers:
-;   A
-;
 ; Uses:
 ;   vblank_counter
 ;   game_timer
+;
+; Clobbers:
+;   A
+;
 ;==========================================================================
 .proc timers_update
 	INC vblank_counter
@@ -49,11 +50,12 @@
 ; Output:
 ;   frame_ready cleared.
 ;
+; Uses:
+;   frame_ready
+;
 ; Clobbers:
 ;   A
 ;
-; Uses:
-;   frame_ready
 ;==========================================================================
 .proc wait_frame
 @wait:

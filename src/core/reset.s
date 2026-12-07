@@ -19,11 +19,12 @@
 ; Output:
 ;   Does not return; jumps to main after initialization.
 ;
+; Uses:
+;   None
+;
 ; Clobbers:
 ;   A, X, Y
 ;
-; Uses:
-;   None
 ;==========================================================================
 .proc reset
 	SEI						; mask interrupts
