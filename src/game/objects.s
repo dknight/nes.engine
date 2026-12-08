@@ -633,6 +633,23 @@ object_y:      .res OBJECT_POOL_SIZE
 .endproc
 
 
+;==========================================================================
+; Apply the collision behavior for the object in the current slot.
+;
+; Input:
+;   X - Object slot ID
+;
+; Output:
+;   Treasure and life objects are despawned.
+;
+; Uses:
+;   object_type
+;   object_active
+;
+; Clobbers:
+;   A
+;
+;==========================================================================
 .proc object_collision_handler
     LDA object_type, X
 
