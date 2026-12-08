@@ -13,12 +13,12 @@
 .import timers_update
 .import input_poll
 
-.if DEBUG
-    .import level_transition
-    ;.import level_01
-    .import level_02
-    .import level_load
-.endif
+;.if DEBUG
+;    .import level_transition
+;    .import level_01
+;    .import level_02
+;    .import level_load
+;.endif
 
 .export main
 
@@ -45,7 +45,7 @@
 	JSR wait_frame
 	JSR input_poll
 
-	JSR debug_level_switch
+;	JSR debug_level_switch
 	BCS @loop
 
 	JSR timers_update
@@ -73,26 +73,26 @@
 ;   A, X, Y, P
 ;
 ;==========================================================================
-.if DEBUG
-.proc debug_level_switch
-	; Select switches to level 02.
-	LDA controller01_pressed
-	AND #BUTTON_SELECT
-	BEQ @no_switch
-
-	LDA #<level_02
-	LDX #>level_02
-	JSR level_load
-	JSR level_transition
-
-	SEC
-	RTS
-
-@no_switch:
-	CLC
-	RTS
-.endproc
-.else
+;.if DEBUG
+;.proc debug_level_switch
+;	Select switches to level 02.
+;	LDA controller01_pressed
+;	AND #BUTTON_SELECT
+;	BEQ @no_switch
+;
+;	LDA #<level_02
+;	LDX #>level_02
+;	JSR level_load
+;	JSR level_transition
+;
+;	SEC
+;	RTS
+;
+;@no_switch:
+;	CLC
+;	RTS
+;.endproc
+;.else
 ;==========================================================================
 ; No-op level switch handler for builds without debug level switching.
 ;
@@ -109,8 +109,8 @@
 ;   P
 ;
 ;==========================================================================
-.proc debug_level_switch
-	CLC
-	RTS
-.endproc
-.endif
+;.proc debug_level_switch
+;	CLC
+;	RTS
+;.endproc
+;.endif
