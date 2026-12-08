@@ -35,7 +35,6 @@ Rather than hiding the NES hardware behind high-level abstractions, this engine 
 - Modular source code and build system
 - Object pool utilities (WIP)
 - Levels loading, drawing and transition
-  ***current with DEBUG=1 mode `Select` button switches between levels***
 
 A simple demo is included where the player can be moved using the D-pad, with
 basic collision detection.
