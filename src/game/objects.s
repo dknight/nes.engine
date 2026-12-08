@@ -1,4 +1,6 @@
 .include "objects.inc"
+.include "game.inc"
+.include "player.inc"
 .include "level.inc"
 .include "include/macros.inc"
 .include "gfx/gfx.inc"
@@ -7,11 +9,15 @@
 .export objects_pool_clear
 .export objects_draw
 .export objects_level_spawn
+.export objects_collision_update
+.export object_check_player_collision
 
 .importzp ptr_lo
 .importzp ptr_hi
 .importzp sprite_x
 .importzp current_level_ptr
+.importzp player_x
+.importzp player_y
 .import sprite_draw
 .import sprite_draw_meta
 
@@ -24,6 +30,9 @@ sprite_tile_tmp: .res 1
 object_level_idx: .res 1
 object_level_cnt: .res 1
 object_draw_idx:  .res 1
+object_collision_idx: .res 1
+object_collision_width:  .res 1
+object_collision_height: .res 1
 
 .segment "RODATA"
 
@@ -46,12 +55,17 @@ object_tile_tbl:
 	.byte TILE_LIFE
 object_tile_tbl_end:
 
-object_life_metasprite:
+object_life_metasprite_tbl:
 	.byte 0, $32, PALETTE_1, 0
 	.byte 0, $33, PALETTE_1, 8
 	.byte 8, $42, PALETTE_1, 0
 	.byte 8, $43, PALETTE_1, 8
-object_life_metasprite_end:
+object_life_metasprite_tbl_end:
+
+object_collision_behavior_tbl:
+    .byte OBJECT_COLLISION_DESPAWN ; Treasure
+    .byte OBJECT_COLLISION_DESPAWN ; Life
+object_collision_behavior_tbl_end:
 
 ;--------------------------------------------------------------------------
 ; Compile-time checks >>>
@@ -549,10 +563,10 @@ object_y:      .res OBJECT_POOL_SIZE
 
 @life:
 	; Load metasprite pointer
-	LDA #<object_life_metasprite
+	LDA #<object_life_metasprite_tbl
 	STA ptr_lo
 
-	LDA #>object_life_metasprite
+	LDA #>object_life_metasprite_tbl
 	STA ptr_hi
 	
 	; Pass object coordinates
@@ -572,5 +586,141 @@ object_y:      .res OBJECT_POOL_SIZE
 	BNE @loop
 
 @done:
+	RTS
+.endproc
+
+;==========================================================================
+; Check active objects against the player and dispatch collisions.
+;
+; Input:
+;   None
+;
+; Output:
+;   Each active object's collision is checked; collided objects are passed
+;   to object_collision_handler.
+;
+; Uses:
+;   object_active
+;   object_collision_idx
+;
+; Clobbers:
+;   A, X
+;
+;==========================================================================
+.proc objects_collision_update
+    LDX #$00
+
+@loop:
+    STX object_collision_idx
+    LDA object_active, X
+    BEQ @next
+
+    JSR object_check_player_collision
+    ; Restore the slot index in case collision detection clobbers X.
+    LDX object_collision_idx
+    BCC @next
+
+    JSR object_collision_handler
+    ; Keep the loop index stable if the handler clobbers X.
+    LDX object_collision_idx
+
+@next:
+    INX
+    CPX #OBJECT_POOL_SIZE
+    BNE @loop
+
+    RTS
+.endproc
+
+
+.proc object_collision_handler
+    LDA object_type, X
+
+    CMP #OBJECT_TYPE_TREASURE
+    BEQ @despawn
+
+    CMP #OBJECT_TYPE_LIFE
+    BEQ @despawn
+
+    RTS
+
+@despawn:
+    JSR object_despawn
+    RTS
+.endproc
+
+;==========================================================================
+; Check whether one object overlaps the player.
+;
+; Input:
+;   X - Object slot ID
+;
+; Output:
+;   C = 1 if the object overlaps the player.
+;   C = 0 if the object does not overlap the player.
+;
+; Uses:
+;   object_type
+;   object_x
+;   object_y
+;   player_x
+;   player_y
+;
+; Clobbers:
+;   A, Y
+;
+;==========================================================================
+.proc object_check_player_collision
+	JSR object_get_width
+	BCS @no_collision
+	STA object_collision_width
+
+	JSR object_get_height
+	BCS @no_collision
+	STA object_collision_height
+
+	; Compare horizontal intervals using the distance between their origins.
+	LDA object_x, X
+	CMP player_x
+	BCC @player_right_of_object
+
+	SEC
+	SBC player_x
+	CMP #PLAYER_WIDTH
+	BCS @no_collision
+	JMP @check_vertical
+
+@player_right_of_object:
+	LDA player_x
+	SEC
+	SBC object_x, X
+	CMP object_collision_width
+	BCS @no_collision
+
+@check_vertical:
+	; Compare vertical intervals using the same half-open AABB rule.
+	LDA object_y, X
+	CMP player_y
+	BCC @player_below_object
+
+	SEC
+	SBC player_y
+	CMP #PLAYER_HEIGHT
+	BCS @no_collision
+	JMP @collision
+
+@player_below_object:
+	LDA player_y
+	SEC
+	SBC object_y, X
+	CMP object_collision_height
+	BCS @no_collision
+
+@collision:
+	SEC
+	RTS
+
+@no_collision:
+	CLC
 	RTS
 .endproc

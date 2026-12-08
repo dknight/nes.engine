@@ -21,6 +21,14 @@ OBJECT_INACTIVE  = 0
 OBJECT_TYPE_TREASURE = 0
 OBJECT_TYPE_LIFE     = 1
 
+; Object collision types
+OBJECT_COLLISION_NONE     = 0
+OBJECT_COLLISION_DESPAWN  = 1
+OBJECT_COLLISION_SOLID    = 2
+OBJECT_COLLISION_DAMAGE   = 3
+OBJECT_COLLISION_INTERACT = 4
+OBJECT_COLLISION_TRIGGER  = 5
+
 ;==========================================================================
 ; Object indexes in CHR
 ;==========================================================================
