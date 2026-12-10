@@ -74,9 +74,11 @@ object_collision_behavior_tbl_end:
 OBJ_WIDTH_CNT  = object_width_tbl_end - object_width_tbl
 OBJ_HEIGHT_CNT = object_height_tbl_end - object_height_tbl
 OBJ_TILE_CNT   = object_tile_tbl_end - object_tile_tbl
+OBJ_COLLISION_BEHAVIOR_CNT = object_collision_behavior_tbl_end - object_collision_behavior_tbl
 
 .assert OBJ_WIDTH_CNT = OBJ_HEIGHT_CNT, error, "Object width and height tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_TILE_CNT, error, "Object width and tile tables differ in size"
+.assert OBJ_WIDTH_CNT = OBJ_COLLISION_BEHAVIOR_CNT, error, "Object width and collision behavior tables differ in size"
 .assert OBJECT_TYPE_TREASURE < OBJ_WIDTH_CNT, error, "Treasure object type has no dimensions"
 .assert OBJECT_TYPE_LIFE < OBJ_WIDTH_CNT, error, "Life object type has no dimensions"
 
@@ -640,23 +642,22 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   X - Object slot ID
 ;
 ; Output:
-;   Treasure and life objects are despawned.
+;   Applies the behavior configured for the object's type.
 ;
 ; Uses:
 ;   object_type
 ;   object_active
+;   object_collision_behavior_tbl
 ;
 ; Clobbers:
-;   A
+;   A, Y
 ;
 ;==========================================================================
 .proc object_collision_handler
     LDA object_type, X
-
-    CMP #OBJECT_TYPE_TREASURE
-    BEQ @despawn
-
-    CMP #OBJECT_TYPE_LIFE
+    TAY
+    LDA object_collision_behavior_tbl, Y
+    CMP #OBJECT_COLLISION_DESPAWN
     BEQ @despawn
 
     RTS
