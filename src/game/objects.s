@@ -33,6 +33,9 @@ object_draw_idx:  .res 1
 object_collision_idx: .res 1
 object_collision_width:  .res 1
 object_collision_height: .res 1
+object_collision_x: .res 1
+object_collision_y: .res 1
+object_collision_sprite_size: .res 1
 
 .segment "RODATA"
 
@@ -43,12 +46,20 @@ object_collision_height: .res 1
 ;  - object_x: .res OBJECT_POOL_SIZE
 ;  - object_y: .res OBJECT_POOL_SIZE
 object_width_tbl:
-	.byte 8, 16 ;, 16, 24, 24, 32
+	.byte 8, 16
 object_width_tbl_end:
 
 object_height_tbl:
-	.byte 8, 16 ; , 24, 16, 24, 16
+	.byte 8, 16
 object_height_tbl_end:
+
+object_hitbox_width_tbl:
+    .byte 4, 8
+object_hitbox_width_tbl_end:
+
+object_hitbox_height_tbl:
+    .byte 4, 8
+object_hitbox_height_tbl_end:
 
 object_tile_tbl:
 	.byte TILE_TREASURE
@@ -73,10 +84,14 @@ object_collision_behavior_tbl_end:
 
 OBJ_WIDTH_CNT  = object_width_tbl_end - object_width_tbl
 OBJ_HEIGHT_CNT = object_height_tbl_end - object_height_tbl
+OBJ_HITBOX_WIDTH_CNT = object_hitbox_width_tbl_end - object_hitbox_width_tbl
+OBJ_HITBOX_HEIGHT_CNT = object_hitbox_height_tbl_end - object_hitbox_height_tbl
 OBJ_TILE_CNT   = object_tile_tbl_end - object_tile_tbl
 OBJ_COLLISION_BEHAVIOR_CNT = object_collision_behavior_tbl_end - object_collision_behavior_tbl
 
 .assert OBJ_WIDTH_CNT = OBJ_HEIGHT_CNT, error, "Object width and height tables differ in size"
+.assert OBJ_WIDTH_CNT = OBJ_HITBOX_WIDTH_CNT, error, "Object width and hitbox width tables differ in size"
+.assert OBJ_WIDTH_CNT = OBJ_HITBOX_HEIGHT_CNT, error, "Object width and hitbox height tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_TILE_CNT, error, "Object width and tile tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_COLLISION_BEHAVIOR_CNT, error, "Object width and collision behavior tables differ in size"
 .assert OBJECT_TYPE_TREASURE < OBJ_WIDTH_CNT, error, "Treasure object type has no dimensions"
@@ -491,6 +506,74 @@ object_y:      .res OBJECT_POOL_SIZE
 .endproc
 
 ;==========================================================================
+; Get an object's hitbox width from its type.
+;
+; Input:
+;   X - Object slot ID
+;
+; Output:
+;   A - Hitbox width
+;   C - 0: Success, 1: Invalid object type
+;
+; Uses:
+;   object_type
+;   object_hitbox_width_tbl
+;
+; Clobbers:
+;   A, Y
+;
+;==========================================================================
+.proc object_get_hitbox_width
+	LDA object_type, X
+	CMP #OBJ_HITBOX_WIDTH_CNT
+	BCS @invalid_type
+
+	TAY
+	LDA object_hitbox_width_tbl, Y
+	CLC
+	RTS
+
+@invalid_type:
+	DEBUG_BREAK
+	SEC
+	RTS
+.endproc
+
+;==========================================================================
+; Get an object's hitbox height from its type.
+;
+; Input:
+;   X - Object slot ID
+;
+; Output:
+;   A - Hitbox height
+;   C - 0: Success, 1: Invalid object type
+;
+; Uses:
+;   object_type
+;   object_hitbox_height_tbl
+;
+; Clobbers:
+;   A, Y
+;
+;==========================================================================
+.proc object_get_hitbox_height
+	LDA object_type, X
+	CMP #OBJ_HITBOX_HEIGHT_CNT
+	BCS @invalid_type
+
+	TAY
+	LDA object_hitbox_height_tbl, Y
+	CLC
+	RTS
+
+@invalid_type:
+	DEBUG_BREAK
+	SEC
+	RTS
+.endproc
+
+;==========================================================================
 ; Draw all active supported objects in the object pool.
 ;
 ; Supports 8x8 objects and the life metasprite.
@@ -681,6 +764,15 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   object_type
 ;   object_x
 ;   object_y
+;   object_width_tbl
+;   object_height_tbl
+;   object_hitbox_width_tbl
+;   object_hitbox_height_tbl
+;   object_collision_width
+;   object_collision_height
+;   object_collision_x
+;   object_collision_y
+;   object_collision_sprite_size
 ;   player_x
 ;   player_y
 ;
@@ -689,16 +781,41 @@ object_y:      .res OBJECT_POOL_SIZE
 ;
 ;==========================================================================
 .proc object_check_player_collision
+	; Center the hitbox within the object's visual bounds.
 	JSR object_get_width
+	BCS @no_collision
+	STA object_collision_sprite_size
+
+	JSR object_get_hitbox_width
 	BCS @no_collision
 	STA object_collision_width
 
+	LDA object_collision_sprite_size
+	SEC
+	SBC object_collision_width
+	LSR A
+	CLC
+	ADC object_x, X
+	STA object_collision_x
+
 	JSR object_get_height
+	BCS @no_collision
+	STA object_collision_sprite_size
+
+	JSR object_get_hitbox_height
 	BCS @no_collision
 	STA object_collision_height
 
+	LDA object_collision_sprite_size
+	SEC
+	SBC object_collision_height
+	LSR A
+	CLC
+	ADC object_y, X
+	STA object_collision_y
+
 	; Compare horizontal intervals using the distance between their origins.
-	LDA object_x, X
+	LDA object_collision_x
 	CMP player_x
 	BCC @player_right_of_object
 
@@ -711,13 +828,13 @@ object_y:      .res OBJECT_POOL_SIZE
 @player_right_of_object:
 	LDA player_x
 	SEC
-	SBC object_x, X
+	SBC object_collision_x
 	CMP object_collision_width
 	BCS @no_collision
 
 @check_vertical:
 	; Compare vertical intervals using the same half-open AABB rule.
-	LDA object_y, X
+	LDA object_collision_y
 	CMP player_y
 	BCC @player_below_object
 
@@ -730,7 +847,7 @@ object_y:      .res OBJECT_POOL_SIZE
 @player_below_object:
 	LDA player_y
 	SEC
-	SBC object_y, X
+	SBC object_collision_y
 	CMP object_collision_height
 	BCS @no_collision
 
