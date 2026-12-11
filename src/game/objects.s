@@ -18,6 +18,8 @@
 .importzp current_level_ptr
 .importzp player_x
 .importzp player_y
+.importzp player_hitbox_width
+.importzp player_hitbox_height
 .import sprite_draw
 .import sprite_draw_meta
 
@@ -821,7 +823,7 @@ object_y:      .res OBJECT_POOL_SIZE
 
 	SEC
 	SBC player_x
-	CMP #PLAYER_WIDTH
+	CMP player_hitbox_width
 	BCS @no_collision
 	JMP @check_vertical
 
@@ -840,7 +842,7 @@ object_y:      .res OBJECT_POOL_SIZE
 
 	SEC
 	SBC player_y
-	CMP #PLAYER_HEIGHT
+	CMP player_hitbox_height
 	BCS @no_collision
 	JMP @collision
 

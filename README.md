@@ -31,9 +31,10 @@ Rather than hiding the NES hardware behind high-level abstractions, this engine 
 - Nametable loading
 - Sprite and metasprite rendering
 - Timer system
-- Tile-based collision detection
+- Tile-based collision detection (includes hitboxes)
 - Modular source code and build system
-- Object pool utilities (WIP)
+- Object pool utilities
+- Projectiles system (WIP)
 - Levels loading, drawing and transition
 
 A simple demo is included where the player can be moved using the D-pad, with
@@ -123,4 +124,3 @@ plugin for Neovim.
 - MIT 2026-2027
 - [ansicolors.lua](https://github.com/kikito/ansicolors.lua) MIT
 - NES/Famicom is a trademark of [Nintendo Co., Ltd](https://www.nintendo.com/).
-

@@ -14,6 +14,10 @@
 
 .exportzp player_x
 .exportzp player_y
+.exportzp player_width
+.exportzp player_height
+.exportzp player_hitbox_width
+.exportzp player_hitbox_height
 .exportzp player_next_x
 .exportzp player_tile_x
 .exportzp player_next_y
@@ -28,6 +32,10 @@
 
 player_x:               .res 1
 player_y:               .res 1
+player_width:			.res 1
+player_height:			.res 1
+player_hitbox_width:	.res 1
+player_hitbox_height:   .res 1
 player_next_x:          .res 1
 player_tile_x:          .res 1
 player_next_y:          .res 1
@@ -373,9 +381,14 @@ player_metasprite:
 	BCC @moving_up
 
 @moving_down:
-	; Calculate bottom edge of the proposed position
+	; Calculate player's bottom edge tile coordinate.
+	; Expects player's y position in A.
 	LDA player_next_y
-	player_add_bottom_edge (PLAYER_HEIGHT - 1)
+	CLC
+	ADC player_height
+	SEC
+	SBC #1
+	macro_pixel_to_tile
 	STA player_tile_y
 	JMP @calculate_horizontal_range
 
@@ -391,9 +404,14 @@ player_metasprite:
 	macro_pixel_to_tile
 	STA player_tile_x
 
-	; Calculate right tile
+	; Calculate player's right edge tile coordinate.
+	; Expects player's x position in A.
 	LDA player_x
-	player_add_right_edge (PLAYER_WIDTH - 1)
+	CLC
+	ADC player_width
+	SEC
+	SBC #1
+	macro_pixel_to_tile
 	STA player_collision_end_x
 
 @check_column:
@@ -455,9 +473,14 @@ player_metasprite:
 	BCC @moving_left
 
 @moving_right:
-	; Calculate right edge of the proposed position
+	; Calculate player's right edge tile coordinate.
+	; Expects player's x position in A.
 	LDA player_next_x
-	player_add_right_edge (PLAYER_WIDTH - 1)
+	CLC
+	ADC player_width
+	SEC
+	SBC #1
+	macro_pixel_to_tile
 	STA player_tile_x
 	JMP @calculate_vertical_range
 
@@ -473,9 +496,14 @@ player_metasprite:
 	macro_pixel_to_tile
 	STA player_tile_y
 
-	; Calculate bottom tile
+	; Calculate player's bottom edge tile coordinate.
+	; Expects player's Y position in A.
 	LDA player_y
-	player_add_bottom_edge (PLAYER_HEIGHT - 1)
+	CLC
+	ADC player_height
+	SEC
+	SBC #1
+	macro_pixel_to_tile
 	STA player_collision_end_y
 
 @check_row:
@@ -541,7 +569,7 @@ player_metasprite:
 .endproc
 
 ;==========================================================================
-; Initialize the player position.
+; Initialize the player position and size and hitboxes.
 ;
 ; Input:
 ;   None
@@ -576,6 +604,18 @@ player_metasprite:
 	INY
 	LDA (ptr_lo), Y
 	STA player_y
+
+	; Drawing sizes
+	LDA #PLAYER_WIDTH
+	STA player_width
+	LDA #PLAYER_HEIGHT
+	STA player_height
+
+	; Player hitboxes
+	LDA #PLAYER_HITBOX_WIDTH
+	STA player_hitbox_width
+	LDA #PLAYER_HITBOX_HEIGHT
+	STA player_hitbox_height
 
 	RTS
 .endproc
