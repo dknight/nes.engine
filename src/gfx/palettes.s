@@ -16,7 +16,7 @@ palettes:
 	; 4 sprite palettes
 	.byte $0F,$19,$2A,$3A
 	.byte $0F,$16,$28,$20
-	.byte $0F,$1B,$2B,$3B
+	.byte $0F,$15,$25,$34
 	.byte $0F,$12,$22,$32
 palettes_end:
 

@@ -3,6 +3,7 @@
 .import state_init
 .import renderer_init
 .import objects_pool_init
+.import projectiles_init
 .import objects_level_spawn
 .import level_load
 .import level_01
@@ -72,6 +73,7 @@ game_timer: .res 1
     JSR collision_tiles_load_map
     JSR player_init
     JSR objects_pool_init
+    JSR projectiles_init
     JSR objects_level_spawn
     JSR renderer_init
     RTS

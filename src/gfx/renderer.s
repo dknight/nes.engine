@@ -3,6 +3,7 @@
 .import player_draw
 .import enemies_draw
 .import objects_draw
+.import projectiles_draw
 .import level_draw
 
 .export renderer_init
@@ -97,6 +98,7 @@
 	JSR player_draw
 	JSR enemies_draw
 	JSR objects_draw
+	JSR projectiles_draw
 
 	RTS
 .endproc

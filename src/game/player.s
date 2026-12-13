@@ -18,6 +18,7 @@
 
 .exportzp player_x
 .exportzp player_y
+.exportzp player_facing
 .exportzp player_width
 .exportzp player_height
 .exportzp player_hitbox_width
@@ -32,6 +33,7 @@
 
 player_x:               .res 1
 player_y:               .res 1
+player_facing:          .res 1
 player_width:			.res 1
 player_height:			.res 1
 player_hitbox_width:	.res 1
@@ -205,6 +207,8 @@ player_metasprite:
 	; Apply movement
 	LDA player_next_y
 	STA player_y
+	LDA #PLAYER_DIRECTION_UP
+	STA player_facing
 
 @blocked:
 	RTS
@@ -249,6 +253,8 @@ player_metasprite:
 	; Apply movement
 	LDA player_next_x
 	STA player_x
+	LDA #PLAYER_DIRECTION_RIGHT
+	STA player_facing
 
 @blocked:
 	RTS
@@ -294,6 +300,8 @@ player_metasprite:
 	; Apply movement
 	LDA player_next_y
 	STA player_y
+	LDA #PLAYER_DIRECTION_DOWN
+	STA player_facing
 
 @blocked:
 	RTS
@@ -338,6 +346,8 @@ player_metasprite:
 	; Apply movement
 	LDA player_next_x
 	STA player_x
+	LDA #PLAYER_DIRECTION_LEFT
+	STA player_facing
 
 @blocked:
 	RTS
@@ -520,6 +530,8 @@ player_metasprite:
 	STA player_hitbox_width
 	LDA #PLAYER_HITBOX_HEIGHT
 	STA player_hitbox_height
+	LDA #PLAYER_DIRECTION_UP
+	STA player_facing
 
 	RTS
 .endproc

@@ -1,4 +1,5 @@
 .include "objects.inc"
+.include "projectiles.inc"
 .include "game.inc"
 .include "player.inc"
 .include "level.inc"
@@ -11,6 +12,7 @@
 .export objects_level_spawn
 .export objects_collision_update
 .export object_check_player_collision
+.export object_check_projectile_collision
 
 .importzp ptr_lo
 .importzp ptr_hi
@@ -20,6 +22,11 @@
 .importzp player_y
 .importzp player_hitbox_width
 .importzp player_hitbox_height
+.import projectile_active
+.import projectile_x
+.import projectile_y
+.import projectile_width
+.import projectile_height
 .importzp collision_aabb_a_x
 .importzp collision_aabb_a_y
 .importzp collision_aabb_a_width
@@ -47,6 +54,7 @@ object_collision_height: .res 1
 object_collision_x: .res 1
 object_collision_y: .res 1
 object_collision_sprite_size: .res 1
+object_projectile_idx: .res 1
 
 .segment "RODATA"
 
@@ -57,25 +65,39 @@ object_collision_sprite_size: .res 1
 ;  - object_x: .res OBJECT_POOL_SIZE
 ;  - object_y: .res OBJECT_POOL_SIZE
 object_width_tbl:
-	.byte 8, 16
+	.byte 8 ; life
+	.byte 16 ; treasure
 object_width_tbl_end:
 
 object_height_tbl:
-	.byte 8, 16
+	.byte 8 ; life
+	.byte 16 ; treasure
 object_height_tbl_end:
 
 object_hitbox_width_tbl:
-    .byte 4, 8
+    .byte 4 ; life
+    .byte 8 ; treasure
 object_hitbox_width_tbl_end:
 
 object_hitbox_height_tbl:
-    .byte 4, 8
+    .byte 4 ; life
+    .byte 8 ; treasure
 object_hitbox_height_tbl_end:
 
 object_tile_tbl:
-	.byte TILE_TREASURE
-	.byte TILE_LIFE
+	.byte TILE_TREASURE ; treasure
+	.byte TILE_LIFE ; life
 object_tile_tbl_end:
+
+object_collision_behavior_tbl:
+    .byte OBJECT_COLLISION_DESPAWN ; Treasure
+    .byte OBJECT_COLLISION_DESPAWN ; Life
+object_collision_behavior_tbl_end:
+
+object_projectile_behavior_tbl:
+    .byte OBJECT_PROJECTILE_PASS ; Treasure bonus
+    .byte OBJECT_PROJECTILE_PASS ; Life bonus
+object_projectile_behavior_tbl_end:
 
 object_life_metasprite_tbl:
 	.byte 0, $32, PALETTE_1, 0
@@ -83,11 +105,6 @@ object_life_metasprite_tbl:
 	.byte 8, $42, PALETTE_1, 0
 	.byte 8, $43, PALETTE_1, 8
 object_life_metasprite_tbl_end:
-
-object_collision_behavior_tbl:
-    .byte OBJECT_COLLISION_DESPAWN ; Treasure
-    .byte OBJECT_COLLISION_DESPAWN ; Life
-object_collision_behavior_tbl_end:
 
 ;--------------------------------------------------------------------------
 ; Compile-time checks >>>
@@ -99,12 +116,14 @@ OBJ_HITBOX_WIDTH_CNT = object_hitbox_width_tbl_end - object_hitbox_width_tbl
 OBJ_HITBOX_HEIGHT_CNT = object_hitbox_height_tbl_end - object_hitbox_height_tbl
 OBJ_TILE_CNT   = object_tile_tbl_end - object_tile_tbl
 OBJ_COLLISION_BEHAVIOR_CNT = object_collision_behavior_tbl_end - object_collision_behavior_tbl
+OBJ_PROJECTILE_BEHAVIOR_CNT = object_projectile_behavior_tbl_end - object_projectile_behavior_tbl
 
 .assert OBJ_WIDTH_CNT = OBJ_HEIGHT_CNT, error, "Object width and height tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_HITBOX_WIDTH_CNT, error, "Object width and hitbox width tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_HITBOX_HEIGHT_CNT, error, "Object width and hitbox height tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_TILE_CNT, error, "Object width and tile tables differ in size"
 .assert OBJ_WIDTH_CNT = OBJ_COLLISION_BEHAVIOR_CNT, error, "Object width and collision behavior tables differ in size"
+.assert OBJ_WIDTH_CNT = OBJ_PROJECTILE_BEHAVIOR_CNT, error, "Object width and projectile behavior tables differ in size"
 .assert OBJECT_TYPE_TREASURE < OBJ_WIDTH_CNT, error, "Treasure object type has no dimensions"
 .assert OBJECT_TYPE_LIFE < OBJ_WIDTH_CNT, error, "Life object type has no dimensions"
 
@@ -725,6 +744,126 @@ object_y:      .res OBJECT_POOL_SIZE
     CPX #OBJECT_POOL_SIZE
     BNE @loop
 
+    JSR objects_projectile_collision_update
+    RTS
+.endproc
+
+;==========================================================================
+; Apply each object's projectile collision behavior to overlapping shots.
+;
+; Pass-through objects leave the projectile active so it can continue through
+; bonuses or collide with a later object. Stop objects consume the projectile.
+;
+; Clobbers:
+;   A, X, Y
+;==========================================================================
+.proc objects_projectile_collision_update
+    LDX #$00
+
+@projectile_loop:
+    STX object_projectile_idx
+    LDA projectile_active, X
+    BEQ @next_projectile
+    LDA projectile_x, X
+    STA collision_aabb_a_x
+    LDA projectile_y, X
+    STA collision_aabb_a_y
+    LDA projectile_width, X
+    STA collision_aabb_a_width
+    LDA projectile_height, X
+    STA collision_aabb_a_height
+
+    JSR object_check_projectile_collision
+    BCC @next_projectile
+
+    LDX object_projectile_idx
+    LDA #PROJECTILE_INACTIVE
+    STA projectile_active, X
+
+@next_projectile:
+    LDX object_projectile_idx
+    INX
+    CPX #MAX_PROJECTILES
+    BEQ @done
+    JMP @projectile_loop
+@done:
+    RTS
+.endproc
+
+;==========================================================================
+; Check the AABB in collision_aabb_a_* against objects that stop projectiles.
+;
+; Pass-through objects are ignored so a projectile can continue through them
+; and be checked against any later object along its path.
+;
+; Output:
+;   C set if a stopping object overlaps the projectile.
+;
+; Clobbers:
+;   A, X, Y
+;==========================================================================
+.proc object_check_projectile_collision
+    LDX #$00
+
+@object_loop:
+    STX object_collision_idx
+    LDA object_active, X
+    BEQ @next_object
+
+    JSR object_get_width
+    BCS @next_object
+    STA object_collision_sprite_size
+    JSR object_get_hitbox_width
+    BCS @next_object
+    STA object_collision_width
+    LDA object_collision_sprite_size
+    SEC
+    SBC object_collision_width
+    LSR A
+    CLC
+    ADC object_x, X
+    STA object_collision_x
+
+    JSR object_get_height
+    BCS @next_object
+    STA object_collision_sprite_size
+    JSR object_get_hitbox_height
+    BCS @next_object
+    STA object_collision_height
+    LDA object_collision_sprite_size
+    SEC
+    SBC object_collision_height
+    LSR A
+    CLC
+    ADC object_y, X
+    STA object_collision_y
+
+    LDA object_collision_x
+    STA collision_aabb_b_x
+    LDA object_collision_y
+    STA collision_aabb_b_y
+    LDA object_collision_width
+    STA collision_aabb_b_width
+    LDA object_collision_height
+    STA collision_aabb_b_height
+    JSR collision_aabb_intersects
+    BCC @next_object
+
+    LDY object_type, X
+    LDA object_projectile_behavior_tbl, Y
+    CMP #OBJECT_PROJECTILE_STOP
+    BEQ @collision
+
+@next_object:
+    LDX object_collision_idx
+    INX
+    CPX #OBJECT_POOL_SIZE
+    BNE @object_loop
+    CLC
+    RTS
+
+@collision:
+    SEC
     RTS
 .endproc
 

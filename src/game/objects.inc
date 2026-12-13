@@ -29,10 +29,13 @@ OBJECT_COLLISION_DAMAGE   = 3
 OBJECT_COLLISION_INTERACT = 4
 OBJECT_COLLISION_TRIGGER  = 5
 
+; Projectile response on contact with an object.
+OBJECT_PROJECTILE_PASS = 0
+OBJECT_PROJECTILE_STOP = 1
+
 ;==========================================================================
 ; Object indexes in CHR
 ;==========================================================================
 
 TILE_TREASURE = $34
 TILE_LIFE     = $42
-

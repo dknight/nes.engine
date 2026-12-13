@@ -27,8 +27,8 @@
 .proc game_tick
 	JSR player_update
 	JSR enemies_update
-	JSR objects_collision_update
 	JSR projectiles_update
+	JSR objects_collision_update
 	JSR camera_update
 	RTS
 .endproc
