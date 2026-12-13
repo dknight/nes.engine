@@ -3,6 +3,8 @@
 .exportzp controller01_state
 .exportzp controller01_pressed
 .export input_poll
+.export input_button_pressed
+.export input_button_held
 
 .segment "ZEROPAGE"
 
@@ -57,5 +59,65 @@ controller01_pressed: .res 1
 	LDA controller01_state
 	STA controller01_prev
 
+	RTS
+.endproc
+
+;==========================================================================
+; Check whether any button in the mask was newly pressed this poll.
+;
+; Input:
+;   A contains a BUTTON_* mask.
+;
+; Output:
+;   C set if any masked button was newly pressed; clear otherwise.
+;
+; Example:
+;   LDA #BUTTON_A
+;   JSR input_button_pressed
+;   BCS @a_was_pressed
+;
+; Clobbers:
+;   A, P
+;
+;==========================================================================
+.proc input_button_pressed
+	AND controller01_pressed
+	BEQ @not_pressed
+
+	SEC
+	RTS
+
+@not_pressed:
+	CLC
+	RTS
+.endproc
+
+;==========================================================================
+; Check whether any button in the mask is currently held.
+;
+; Input:
+;   A contains a BUTTON_* mask.
+;
+; Output:
+;   C set if any masked button is held; clear otherwise.
+;
+; Example:
+;   LDA #BUTTON_RIGHT
+;   JSR input_button_held
+;   BCS @move_right
+;
+; Clobbers:
+;   A, P
+;
+;==========================================================================
+.proc input_button_held
+	AND controller01_state
+	BEQ @not_held
+
+	SEC
+	RTS
+
+@not_held:
+	CLC
 	RTS
 .endproc
