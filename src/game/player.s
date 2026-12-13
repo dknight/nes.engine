@@ -1,7 +1,6 @@
 .include "game.inc"
 .include "level.inc"
 .include "player.inc"
-.include "../include/macros.inc"
 .include "../core/input.inc"
 .include "../gfx/gfx.inc"
 
@@ -10,7 +9,12 @@
 .importzp current_level_ptr
 .importzp controller01_state
 .import sprite_draw_meta
-.import collisions_is_solid
+.importzp collision_move_x
+.importzp collision_move_y
+.importzp collision_move_width
+.importzp collision_move_height
+.import collision_move_check_vertical
+.import collision_move_check_horizontal
 
 .exportzp player_x
 .exportzp player_y
@@ -19,11 +23,7 @@
 .exportzp player_hitbox_width
 .exportzp player_hitbox_height
 .exportzp player_next_x
-.exportzp player_tile_x
 .exportzp player_next_y
-.exportzp player_tile_y
-.exportzp player_collision_end_y
-.exportzp player_collision_end_x
 .export player_update
 .export player_draw
 .export player_init
@@ -37,11 +37,7 @@ player_height:			.res 1
 player_hitbox_width:	.res 1
 player_hitbox_height:   .res 1
 player_next_x:          .res 1
-player_tile_x:          .res 1
 player_next_y:          .res 1
-player_tile_y:          .res 1
-player_collision_end_y: .res 1
-player_collision_end_x: .res 1
 
 .segment "RODATA"
 
@@ -184,9 +180,8 @@ player_metasprite:
 ;   player_y
 ;   player_next_y
 ;   player_x
-;   player_tile_x
-;   player_tile_y
-;   player_collision_end_x
+;   player_hitbox_width
+;   player_hitbox_height
 ;
 ; Clobbers:
 ;   A, Y
@@ -229,9 +224,8 @@ player_metasprite:
 ;   player_x
 ;   player_next_x
 ;   player_y
-;   player_tile_x
-;   player_tile_y
-;   player_collision_end_y
+;   player_hitbox_width
+;   player_hitbox_height
 ;
 ; Clobbers:
 ;   A, Y
@@ -275,9 +269,8 @@ player_metasprite:
 ;   player_y
 ;   player_next_y
 ;   player_x
-;   player_tile_x
-;   player_tile_y
-;   player_collision_end_x
+;   player_hitbox_width
+;   player_hitbox_height
 ;
 ; Clobbers:
 ;   A, Y
@@ -320,9 +313,8 @@ player_metasprite:
 ;   player_x
 ;   player_next_x
 ;   player_y
-;   player_tile_x
-;   player_tile_y
-;   player_collision_end_y
+;   player_hitbox_width
+;   player_hitbox_height
 ;
 ; Clobbers:
 ;   A, Y
@@ -354,88 +346,29 @@ player_metasprite:
 ;==========================================================================
 ; Check vertical collision along the player's leading edge.
 ;
-; Input:
-;   player_y       Current Y position.
-;   player_next_y  Proposed Y position.
-;
 ; Output:
 ;   C = 1 if collision detected.
 ;   C = 0 if movement is allowed.
+;
+; Input:
+;   player_y       Current Y position.
+;   player_next_y  Proposed Y position.
 ;
 ; Uses:
 ;   player_x
 ;   player_y
 ;   player_next_y
-;   player_tile_x
-;   player_tile_y
-;   player_collision_end_x
+;   player_hitbox_width
+;   player_hitbox_height
 ;
 ; Clobbers:
 ;   A, Y
 ;
 ;==========================================================================
 .proc player_check_vertical_collision
-	; Determine movement direction
+	JSR player_prepare_collision_box
 	LDA player_next_y
-	CMP player_y
-	BCC @moving_up
-
-@moving_down:
-	; Calculate player's bottom edge tile coordinate.
-	; Expects player's y position in A.
-	LDA player_next_y
-	CLC
-	ADC player_height
-	SEC
-	SBC #1
-	macro_pixel_to_tile
-	STA player_tile_y
-	JMP @calculate_horizontal_range
-
-@moving_up:
-	; Calculate top edge of the proposed position
-	LDA player_next_y
-	macro_pixel_to_tile
-	STA player_tile_y
-
-@calculate_horizontal_range:
-	; Calculate left tile
-	LDA player_x
-	macro_pixel_to_tile
-	STA player_tile_x
-
-	; Calculate player's right edge tile coordinate.
-	; Expects player's x position in A.
-	LDA player_x
-	CLC
-	ADC player_width
-	SEC
-	SBC #1
-	macro_pixel_to_tile
-	STA player_collision_end_x
-
-@check_column:
-	; Check current tile
-	LDA player_tile_x
-	LDY player_tile_y
-	JSR collisions_is_solid
-	BCS @collision
-
-	; Have we checked the last column
-	LDA player_tile_x
-	CMP player_collision_end_x
-	BEQ @no_collision
-
-	; Move to the next column
-	INC player_tile_x
-	JMP @check_column
-
-@collision:
-	SEC
-	RTS
-
-@no_collision:
-	CLC
+	JSR collision_move_check_vertical
 	RTS
 .endproc
 
@@ -445,89 +378,60 @@ player_metasprite:
 ; Determines movement direction and checks every tile along the
 ; corresponding vertical edge of the player's bounding box.
 ;
+; Output:
+;   C = 1 if collision detected.
+;   C = 0 if movement is allowed.
+;
 ; Input:
 ;   player_x       Current X position.
 ;   player_y       Current Y position.
 ;   player_next_x  Proposed X position.
 ;
-; Output:
-;   C = 1 if collision detected.
-;   C = 0 if movement is allowed.
-;
 ; Uses:
-;   player_tile_x
-;   player_tile_y
-;   player_collision_end_y
-;   player_next_x
 ;   player_x
 ;   player_y
+;   player_next_x
+;   player_hitbox_width
+;   player_hitbox_height
 ;
 ; Clobbers:
 ;   A, Y
 ;
 ;==========================================================================
 .proc player_check_horizontal_collision
-	; Determine movement direction
+	JSR player_prepare_collision_box
 	LDA player_next_x
-	CMP player_x
-	BCC @moving_left
-
-@moving_right:
-	; Calculate player's right edge tile coordinate.
-	; Expects player's x position in A.
-	LDA player_next_x
-	CLC
-	ADC player_width
-	SEC
-	SBC #1
-	macro_pixel_to_tile
-	STA player_tile_x
-	JMP @calculate_vertical_range
-
-@moving_left:
-	; Calculate left edge of the proposed position
-	LDA player_next_x
-	macro_pixel_to_tile
-	STA player_tile_x
-
-@calculate_vertical_range:
-	; Calculate top tile
-	LDA player_y
-	macro_pixel_to_tile
-	STA player_tile_y
-
-	; Calculate player's bottom edge tile coordinate.
-	; Expects player's Y position in A.
-	LDA player_y
-	CLC
-	ADC player_height
-	SEC
-	SBC #1
-	macro_pixel_to_tile
-	STA player_collision_end_y
-
-@check_row:
-	; Check current tile
-	LDA player_tile_x
-	LDY player_tile_y
-	JSR collisions_is_solid
-	BCS @collision
-
-	; Have we checked the last row?
-	LDA player_tile_y
-	CMP player_collision_end_y
-	BEQ @no_collision
-
-	; Move to the next row
-	INC player_tile_y
-	JMP @check_row
-
-@collision:
-	SEC
+	JSR collision_move_check_horizontal
 	RTS
+.endproc
 
-@no_collision:
-	CLC
+;==========================================================================
+; Copy the player's current bounding box to the movement collision checker.
+;
+; Output:
+;   collision_move_x/y/width/height contain the player's bounding box.
+;
+; Input:
+;   player_x/y
+;   player_hitbox_width/height
+;
+; Uses:
+;   player_x/y/hitbox_width/hitbox_height
+;   collision_move_x/y/width/height
+;
+; Clobbers:
+;   A
+;
+;==========================================================================
+.proc player_prepare_collision_box
+	LDA player_x
+	STA collision_move_x
+	LDA player_y
+	STA collision_move_y
+	LDA player_hitbox_width
+	STA collision_move_width
+	LDA player_hitbox_height
+	STA collision_move_height
 	RTS
 .endproc
 

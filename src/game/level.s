@@ -127,7 +127,7 @@ current_level_ptr: .res 2
 ; Draw the current level map into the PPU nametable.
 ; The map is written directly to VRAM ($2000-$23BF). Rendering must be
 ; disabled or the PPU must be in VBlank, and the level map must contain
-; exactly 960 tiles.
+; exactly LEVEL_MAP_WIDTH * LEVEL_MAP_HEIGHT tiles.
 ;
 ; Input:
 ;   current_level_ptr

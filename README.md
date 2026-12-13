@@ -31,11 +31,11 @@ Rather than hiding the NES hardware behind high-level abstractions, this engine 
 - Nametable loading
 - Sprite and metasprite rendering
 - Timer system
-- Tile-based collision detection (includes hitboxes)
+- Collision detection system (includes hitboxes)
 - Modular source code and build system
 - Object pool utilities
-- Projectiles system (WIP)
 - Levels loading, drawing and transition
+- Projectiles system (WIP)
 
 A simple demo is included where the player can be moved using the D-pad, with
 basic collision detection.

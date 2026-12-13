@@ -20,6 +20,15 @@
 .importzp player_y
 .importzp player_hitbox_width
 .importzp player_hitbox_height
+.importzp collision_aabb_a_x
+.importzp collision_aabb_a_y
+.importzp collision_aabb_a_width
+.importzp collision_aabb_a_height
+.importzp collision_aabb_b_x
+.importzp collision_aabb_b_y
+.importzp collision_aabb_b_width
+.importzp collision_aabb_b_height
+.import collision_aabb_intersects
 .import sprite_draw
 .import sprite_draw_meta
 
@@ -777,6 +786,8 @@ object_y:      .res OBJECT_POOL_SIZE
 ;   object_collision_sprite_size
 ;   player_x
 ;   player_y
+;   collision_aabb_a_*
+;   collision_aabb_b_*
 ;
 ; Clobbers:
 ;   A, Y
@@ -816,45 +827,23 @@ object_y:      .res OBJECT_POOL_SIZE
 	ADC object_y, X
 	STA object_collision_y
 
-	; Compare horizontal intervals using the distance between their origins.
 	LDA object_collision_x
-	CMP player_x
-	BCC @player_right_of_object
-
-	SEC
-	SBC player_x
-	CMP player_hitbox_width
-	BCS @no_collision
-	JMP @check_vertical
-
-@player_right_of_object:
-	LDA player_x
-	SEC
-	SBC object_collision_x
-	CMP object_collision_width
-	BCS @no_collision
-
-@check_vertical:
-	; Compare vertical intervals using the same half-open AABB rule.
+	STA collision_aabb_a_x
 	LDA object_collision_y
-	CMP player_y
-	BCC @player_below_object
-
-	SEC
-	SBC player_y
-	CMP player_hitbox_height
-	BCS @no_collision
-	JMP @collision
-
-@player_below_object:
+	STA collision_aabb_a_y
+	LDA object_collision_width
+	STA collision_aabb_a_width
+	LDA object_collision_height
+	STA collision_aabb_a_height
+	LDA player_x
+	STA collision_aabb_b_x
 	LDA player_y
-	SEC
-	SBC object_collision_y
-	CMP object_collision_height
-	BCS @no_collision
-
-@collision:
-	SEC
+	STA collision_aabb_b_y
+	LDA player_hitbox_width
+	STA collision_aabb_b_width
+	LDA player_hitbox_height
+	STA collision_aabb_b_height
+	JSR collision_aabb_intersects
 	RTS
 
 @no_collision:

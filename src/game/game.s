@@ -1,4 +1,4 @@
-.import collisions_load_level
+.import collision_tiles_load_map
 .import player_init
 .import state_init
 .import renderer_init
@@ -69,7 +69,7 @@ game_timer: .res 1
 ;
 ;==========================================================================
 .proc game_load_level
-    JSR collisions_load_level
+    JSR collision_tiles_load_map
     JSR player_init
     JSR objects_pool_init
     JSR objects_level_spawn

@@ -62,7 +62,7 @@ level_01_map:
 level_01_map_end:
 
 LEVEL_MAP_SIZE = level_01_map_end - level_01_map
-.assert LEVEL_MAP_SIZE = 960, error, "Level map must be exactly 960 bytes"
+.assert LEVEL_MAP_SIZE = LEVEL_MAP_WIDTH * LEVEL_MAP_HEIGHT, error, "Level map size does not match its dimensions"
 
 ;--------------------------------------------------------------------------
 ; Level 01 descriptor
