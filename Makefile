@@ -115,3 +115,5 @@ run: $(ROM)
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+cr: clean run
