@@ -7,6 +7,7 @@
 .import objects_level_spawn
 .import level_load
 .import level_01
+.import level_02
 
 .exportzp game_timer
 .export game_init
@@ -15,6 +16,11 @@
 .segment "ZEROPAGE"
 
 game_timer: .res 1
+
+.segment "RODATA"
+
+; Change to .word level_02 to start at level 2.
+start_level_descriptor: .word level_01
 
 .segment "CODE"
 
@@ -35,9 +41,8 @@ game_timer: .res 1
 ;
 ;==========================================================================
 .proc game_init
-	; to start from level 02, just juse level_02 instead of level_01
-	LDA #<level_01
-	LDX #>level_01
+	LDA start_level_descriptor
+	LDX start_level_descriptor+1
 	JSR level_load
 
 	JSR state_init

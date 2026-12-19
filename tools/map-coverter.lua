@@ -10,10 +10,55 @@ local function split_chars(s)
 	return chars
 end
 
-local function parse_map_file(mapfile_path)
-	local output = {}
+local function parse_mapping_file(mapping_file_path)
 	local replacements = {}
-	local is_in_map = false
+	local line_number = 0
+
+	local fd, err = io.open(mapping_file_path, "r")
+	if not fd then
+		return nil, string.format("cannot open %s: %s", mapping_file_path, err)
+	end
+
+	for line in fd:lines() do
+		line_number = line_number + 1
+		if line == "" then
+			goto continue
+		end
+
+		local ch, tile = line:match("^%s*(.)%s*=%s*([%w_]+)%s*$")
+		if not ch or not tile then
+			fd:close()
+			return nil, string.format(
+				"invalid tile mapping at line %d in %s",
+				line_number,
+				mapping_file_path
+			)
+		end
+
+		if replacements[ch] then
+			fd:close()
+			return nil, string.format(
+				"duplicate tile mapping for '%s' at line %d in %s",
+				ch,
+				line_number,
+				mapping_file_path
+			)
+		end
+		replacements[ch] = tile
+
+		::continue::
+	end
+
+	fd:close()
+	if next(replacements) == nil then
+		return nil, "tile mapping file is empty: " .. mapping_file_path
+	end
+
+	return replacements
+end
+
+local function parse_map_file(mapfile_path, replacements)
+	local output = {}
 	local line_number = 0
 	local map_width
 
@@ -24,21 +69,6 @@ local function parse_map_file(mapfile_path)
 
 	for line in fd:lines() do
 		line_number = line_number + 1
-
-		if not is_in_map then
-			local ch, tile = line:match("^%s*(.)%s*=%s*([%w_]+)%s*$")
-
-			if ch and tile then
-				replacements[ch] = tile
-			end
-
-			-- Start reading the map after the separator.
-			if line:match("^%-%-+%s*$") then
-				is_in_map = true
-			end
-
-			goto continue
-		end
 
 		if line == "" then
 			goto continue
@@ -78,10 +108,6 @@ local function parse_map_file(mapfile_path)
 
 	fd:close()
 
-	if not is_in_map then
-		return nil, "map separator not found"
-	end
-
 	if #output == 0 then
 		return nil, "map is empty"
 	end
@@ -89,20 +115,25 @@ local function parse_map_file(mapfile_path)
 	return output, nil, map_width
 end
 
+local function mapping_file_for(mapfile_path)
+	local directory = mapfile_path:match("^(.*[/])") or ""
+	return directory .. "tile-symbols.txt"
+end
+
 local function shell_quote(value)
 	return "'" .. value:gsub("'", "'\\''") .. "'"
 end
 
 local function map_name(mapfile_path)
-	local name = mapfile_path:match("([^/]+)%.txt$")
+	local name = mapfile_path:match("([^/]+)%.dat$")
 	if not name or not name:match("^[%a_][%w_]*$") then
-		return nil, "map filename must be a .txt file with a valid assembly name"
+		return nil, "map filename must be a .dat file with a valid assembly name"
 	end
 	return name
 end
 
-local function render_assembly(mapfile_path)
-	local rows, err, map_width = parse_map_file(mapfile_path)
+local function render_assembly(mapfile_path, replacements)
+	local rows, err, map_width = parse_map_file(mapfile_path, replacements)
 	if not rows then
 		return nil, err
 	end
@@ -132,8 +163,14 @@ local function write_map(mapfile_path, output_path)
 		return nil, err
 	end
 
+	local replacements
+	replacements, err = parse_mapping_file(mapping_file_for(mapfile_path))
+	if not replacements then
+		return nil, err
+	end
+
 	local assembly
-	assembly, err = render_assembly(mapfile_path)
+	assembly, err = render_assembly(mapfile_path, replacements)
 	if not assembly then
 		return nil, err
 	end
@@ -160,7 +197,7 @@ end
 
 local function convert_directory(directory)
 	local command = "find " .. shell_quote(directory)
-		.. " -maxdepth 1 -type f -name '*.txt' -print0"
+		.. " -maxdepth 1 -type f -name '*.dat' -print0"
 	local pipe, err = io.popen(command, "r")
 	if not pipe then
 		return nil, string.format("cannot list %s: %s", directory, err)
@@ -176,13 +213,20 @@ local function convert_directory(directory)
 	end
 
 	table.sort(files)
+	local mapping_file_path = directory .. "/tile-symbols.txt"
+	local replacements
+	replacements, err = parse_mapping_file(mapping_file_path)
+	if not replacements then
+		return nil, err
+	end
+
 	if #files == 0 then
-		return nil, "no .txt levels found in " .. directory
+		return nil, "no .dat levels found in " .. directory
 	end
 
 	local generated = {}
 	for _, mapfile_path in ipairs(files) do
-		local output_path = mapfile_path:gsub("%.txt$", ".inc")
+		local output_path = mapfile_path:gsub("%.dat$", ".inc")
 		local map_valid
 		map_valid, err = map_name(mapfile_path)
 		if not map_valid then
@@ -190,7 +234,7 @@ local function convert_directory(directory)
 		end
 
 		local assembly
-		assembly, err = render_assembly(mapfile_path)
+		assembly, err = render_assembly(mapfile_path, replacements)
 		if not assembly then
 			return nil, err
 		end
@@ -217,14 +261,15 @@ local function convert_directory(directory)
 end
 
 local function main()
-	local path = arg[1]
+	local DEFAULT_LEVLES_PATH = "src/game/levels"
+	local path = arg[1] or DEFAULT_LEVLES_PATH
 	if not path then
-		io.stderr:write("error: usage: lua tools/map-coverter.lua <map.txt|levels-directory>\n")
+		io.stderr:write("error: usage: lua tools/map-coverter.lua <map.dat|levels-directory> (requires sibling tile-symbols.txt)\n")
 		os.exit(1)
 	end
 
 	local ok, err
-	if path:match("%.txt$") then
+	if path:match("%.dat$") then
 		ok, err = write_map(path)
 	else
 		ok, err = convert_directory(path)
@@ -234,6 +279,8 @@ local function main()
 		io.stderr:write("error: " .. err .. "\n")
 		os.exit(1)
 	end
+
+	print("Map conversion OK")
 end
 
 main()

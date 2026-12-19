@@ -41,8 +41,9 @@ CA65FLAGS := -D DEBUG=$(DEBUG)
 # Compile and link every level source, regardless of DEBUG.
 LEVEL_SRC := $(wildcard $(LEVELS_DIR)/*.s)
 LEVEL_OBJ := $(patsubst $(LEVELS_DIR)/%.s,$(BUILD_DIR)/game/levels/%.o,$(LEVEL_SRC))
-LEVEL_MAPS := $(wildcard $(LEVELS_DIR)/*.txt)
-LEVEL_INCLUDES := $(patsubst %.txt,%.inc,$(LEVEL_MAPS))
+LEVEL_MAPPING := $(LEVELS_DIR)/tile-symbols.txt
+LEVEL_MAPS := $(wildcard $(LEVELS_DIR)/*.dat)
+LEVEL_INCLUDES := $(patsubst %.dat,%.inc,$(LEVEL_MAPS))
 SRC := $(filter-out $(LEVELS_DIR)/%.s,$(shell find $(SRC_DIR) -name '*.s' | sort)) $(LEVEL_SRC)
 OBJ := $(patsubst $(SRC_DIR)/%.s,$(BUILD_DIR)/%.o,$(SRC))
 
@@ -62,7 +63,7 @@ $(BUILD_DIR)/.build-config: FORCE | $(BUILD_DIR)
 	@if ! cmp -s $@.tmp $@; then mv $@.tmp $@; else rm $@.tmp; fi
 
 # The converter scans the directory and generates an include for every map.
-$(LEVEL_INCLUDES) &: $(LEVEL_MAPS) tools/map-coverter.lua
+$(LEVEL_INCLUDES) &: $(LEVEL_MAPS) $(LEVEL_MAPPING) tools/map-coverter.lua
 	$(LUA) tools/map-coverter.lua $(LEVELS_DIR)
 
 $(LEVEL_OBJ): $(BUILD_DIR)/game/levels/%.o: $(LEVELS_DIR)/%.inc

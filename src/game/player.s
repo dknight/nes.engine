@@ -7,6 +7,9 @@
 .importzp ptr_lo
 .importzp ptr_hi
 .importzp current_level_ptr
+.importzp target_spawn_x
+.importzp target_spawn_y
+.importzp player_spawn_override_valid
 .importzp controller01_state
 .import sprite_draw_meta
 .importzp collision_move_x
@@ -489,8 +492,8 @@ player_metasprite:
 ;   None
 ;
 ; Output:
-;   player_x receives the X coordinate from the current level's start position.
-;   player_y receives the Y coordinate from the current level's start position.
+;   A transition spawn override is used when present; otherwise the current
+;   level's LEVEL_PLAYER_START coordinates are used.
 ;
 ; Uses:
 ;   current_level_ptr
@@ -504,6 +507,18 @@ player_metasprite:
 ;
 ;==========================================================================
 .proc player_init
+	LDA player_spawn_override_valid
+	BEQ @level_start
+
+	LDA target_spawn_x
+	STA player_x
+	LDA target_spawn_y
+	STA player_y
+	LDA #$00
+	STA player_spawn_override_valid
+	JMP @position_loaded
+
+@level_start:
 	LDY #LEVEL_PLAYER_START
 	LDA (current_level_ptr), Y
 	STA ptr_lo
@@ -519,6 +534,7 @@ player_metasprite:
 	LDA (ptr_lo), Y
 	STA player_y
 
+@position_loaded:
 	; Drawing sizes
 	LDA #PLAYER_WIDTH
 	STA player_width
